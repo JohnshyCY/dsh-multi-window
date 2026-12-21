@@ -1,7 +1,7 @@
 {
   "name": "dsh-multi-window",
-  "version": "0.1.0",
-  "description": "Open any DSH conversation in its own native window, so several conversations can be watched at the same time.",
+  "version": "0.1.0-rc4.2",
+  "description": "DSH plugin fork: native multi-window plus a chrome-free focus window, with title-bar, hover and context-menu entry points.",
   "type": "module",
   "main": "lib/index.js",
   "icon": "icon.svg",
@@ -17,10 +17,13 @@
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
+    "FORK-NOTES.md",
+    "AI-DISCLOSURE.md",
     "LICENSE",
+    "LICENSE-MIT",
     "icon.svg"
   ],
-  "license": "MIT",
+  "license": "MPL-2.0",
   "keywords": [
     "deepseek",
     "harness",
@@ -28,18 +31,20 @@
     "dsh-plugin",
     "window",
     "multi-window",
+    "focus-window",
     "session"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/JohnshyCY/dsh-multi-window.git"
+    "url": "git+https://github.com/ZJ929-max/dsh-multi-window.git"
   },
-  "homepage": "https://github.com/JohnshyCY/dsh-multi-window#readme",
+  "homepage": "https://github.com/ZJ929-max/dsh-multi-window#readme",
   "bugs": {
-    "url": "https://github.com/JohnshyCY/dsh-multi-window/issues"
+    "url": "https://github.com/ZJ929-max/dsh-multi-window/issues"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": ">=0.3.0-rc.4"
   },
   "publishConfig": {
     "access": "public"
