@@ -13,7 +13,7 @@
 
 ## 专注小窗与多窗口
 
-- `GET /api/multi-window.open` 支持 `session` / `panel` / `settings` 三种目标之一，以及 `title`、`focus=0|1`。
+- `GET /api/multi-window.open` 支持 `session` / `panel` / `settings` / `env` 四种目标之一，以及 `title`、`focus=0|1`。
 - `focus=1`（默认）：新窗口隐藏左侧栏、右栏与全局导航，只留目标页（会话页保留会话标题条；设置分区由 `settings.section.view` 在自有小标题条内渲染）。
 - `focus=0`：原来的完整 DSH 界面多窗口；窗口 profile 与 running key 按模式分开，可与专注窗并存。
 - 会话标题栏 utilities slot（`conversation.session.header.utilities`）与全局面板右上角（DOM 按钮）各有一个「多窗口」按钮，走 `focus=0`。
@@ -32,9 +32,38 @@
   - 侧栏收起为 rail 时由 `ResizeObserver` 打上 `data-dsh-mw-panel-rail` 并隐藏按钮；
   - 「更多」是菜单不是页面，不添加。
 
+## 独立环境小窗（L3）
+
+- 会话面板「环境」由 `@deepseek-ai/dsh-client-ui-session-panel` 渲染，是 Chat 视图内的会话级 aside（`<aside id="dsh-session-panel-<sessionId>" data-session-panel="docked">`），不是全局面板，也没有路由 id。它仅在 `[data-session-panel-probe]` 报告有停靠空间、且该专注窗 profile 内 `dsh.sessionPanel.pinned` 为真时挂载。
+- `GET /api/multi-window.open?env=<sessionId>` 新增 `env` 目标：host 始终按专注模式处理，窗口键 `env:<sessionId>`、profile 键 `env:<sessionId>`（与 `focus:` 和完整多窗口分开）；hash 写成 `dsh-window=<sessionId>&dsh-env=1&dsh-focus=1&title=…`。`window-main.js` 为 `dsh-env` 窗口使用 392×760、最小 320×320，并走独立的 `env:` 错位种子；仍是普通顶层 BrowserWindow，无父窗口、不置顶。
+- `window-preload.js` 把 `env` 布尔值并入 `dshMultiWindowAnchor`，并在 html 上打 `data-dsh-multi-window-env`；客户端 `readAnchor()` 读取 preload 或 hash 的 `dsh-env`。
+- 客户端 `installEnvWindow(anchor)`：
+  1. 用 `data-dsh-multi-window-env` 对应的 CSS 把 `[data-session-panel-probe]` 固定为 1×1（仍可被 ResizeObserver 看到），让面板在窄窗口里也判定为可停靠；若该独立 profile 曾存过 `pinned=false`，仅在目标会话显示时点一次原生 `[data-session-panel-toggle]` 重新打开。
+  2. 找到目标 `dsh-session-panel-<sessionId>` 后，沿其祖先链向上（到 body 之前）隐藏除面板路径、`[data-shell-overlay]`、探针之外的所有兄弟节点（`data-dsh-mw-env-hidden`）。菜单元/提示/对话框位于 overlay 或 body portal，保留不动。
+  3. CSS 把 `[data-session-panel]` 固定铺满窗口（`position:fixed; inset:0; width:100vw; height:100vh; overflow-y:auto`），隐藏右下实验性诊断按钮。
+  4. `installFocusShell` 仍负责隐藏全局侧栏；`followAnchor` 负责选中目标会话。环境窗不注入 L2 工具条，也不装面板/会话行入口按钮。
+- 入口：
+  - 对话专注窗标题条：`installConversationL2` 注入的「环境」按钮（`data-running` 来自原生 `[data-session-panel-toggle][data-running]`，显示小圆点），点击 `openEnv(sessionId, title)` → `env` 目标。
+  - 任意窗口的环境面板空白/标题区右键：window 冒泡阶段 contextmenu 监听；若事件未被原生处理（`defaultPrevented=false`）且在 `[data-session-panel]` 内，调用 `ctx.contextMenus.open({kind:'multiWindowEnv', value:{sessionId,displayTitle}})` → 注册的 `multi-window.env` 菜单项「在独立小窗中打开环境」。面板行自己的原生右键菜单优先，不覆盖。
+  - 专注窗 `⋯` 菜单中也有「在独立小窗中打开环境」。
+
+## 对话专注窗 L2 精简
+
+- `installConversationL2(ctx, t, anchor, openFocus, openEnv)` 仅在 `anchor.focus && !anchor.env && anchor.session !== ""` 时安装，只作用于目标会话已显示的专注窗。
+- 关闭停靠环境：找到原生 `[data-session-panel-toggle]`，若 `aria-expanded="true"` 就点一次；这只改该专注窗独立 profile（`focus:session-…`）的停靠偏好，**不写主窗口/完整多窗口的 profile**。清理时若曾由本插件关闭则点回去，方便热重载/停用回退。
+- 头部收起：CSS 在 `data-dsh-multi-window-conversation-l2` 下隐藏 `[data-slot="conversation.session.header.actions"]`、`[data-slot="conversation.session.header.utilities"]`；DOM 标记 `[data-context-menu-trigger]`、`[data-sidebar-right-expand]`、`viewsMore` 与对话标签栏的共同父级。原按钮仍挂载，供 `⋯` 菜单调用原生 `.click()`。
+- 注入工具条 `header > .dsh-mw-l2-bar`：「环境」按钮、`⋯` 按钮（`aria-haspopup=menu`、`aria-expanded`）。菜单 `.dsh-mw-l2-menu` 动态构建：
+  - 视图：对话 / 轨迹 / 统计（显示当前活跃项 ✓，点击对应原生 tab 按钮）；
+  - 工具：撤销 / 重做 / 创建快照 / 快照管理…（初始按原生 disabled 状态；点击 `[data-undo-header]` 内对应按钮）、切换模式…（点 `[data-slot=…actions]` 内带 title 的非 button 模式标签）；
+  - 窗口：在独立小窗中打开环境、在完整多窗口中打开（`openFocus(..., {full:true})`）、会话操作…（用 `ctx.contextMenus.open({kind:'session', value:{sessionId, displayTitle}})` 打开 DSH 原生会话菜单）。
+  - 点击外部或 Esc 关闭；按钮/菜单用 DSH 主题变量适配明暗。
+- 底部诊断：标记 `[data-composer-dock]`、`[data-composer-stat]` 为隐藏（tok/s、缓存命中、上下文百分比等一起收掉）；隐藏 `button[aria-label*="NodeJS"]` / `Host CPU` 的实验性诊断浮标（20 徽标）。
+- 原生菜单栏：`window-main.js` 为所有 `dsh-focus=1` 窗口传 `autoHideMenuBar: true`，在建窗后调用 `setAutoHideMenuBar(true)` + `setMenuBarVisibility(false)`；按 Alt 可临时显示。完整多窗口保持原样。
+- 观察到的 DOM 版本：DSH `0.3.0-rc.4` 的 `[data-conversation-session]`、`header[data-window-drag]`、`data-session-panel-toggle`、`data-composer-dock` 等；升级后需重新核对。
+
 ## 没有改动
 
-- 未修改 DSH 安装文件；未增加远程访问、窗口尺寸或置顶控制。
+- 未修改 DSH 安装文件；未增加远程访问或置顶控制。
 - 未改上游的 Windows sidecar 设计、窗口错开、主题跟随、外链交给系统浏览器等既有行为。
 
 升级 DSH 或上游版本时请先比较差异，不要直接覆盖本仓库的 `lib/`。

@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Fork changes — 2026-12-21 (based on upstream 0.1.0 / local rc4.2)
 
+### Added (later snapshot: L3 detached Environment + L2 conversation declutter)
+
+- **独立环境小窗 / detached Environment window**: new `env` target for
+  `/api/multi-window.open` bound to a Session, always focused, own `env:` profile/key, window
+  about 392×760, unparented and not always-on-top. It renders only the Session's Environment
+  panel (`ui-session-panel`, including subagents / shared tasks / background jobs) and can be
+  moved outside the main window or to another display. Entry via the `环境` button in a
+  conversation focus window, right-click on the Environment panel background/header
+  ("在独立小窗中打开环境"), or the focus window `⋯` menu.
+- **Conversation focus window L2 simplification**: the Environment panel is moved out of the
+  conversation focus window by default; bottom stats/context meter/diagnostic badge are hidden;
+  PTC mode, undo/redo/snapshot, session panel toggle and Chat/Trace/Stats tabs are folded into
+  a themed `⋯` popover that still operates the original mounted native controls. The popover
+  also exposes "open Environment in separate window", "open in full multi-window" and the
+  native Session menu.
+- Focus-window native menu bars auto-hide; Alt reveals them temporarily. Full multi-window and
+  main window menu bars are unchanged.
+- `lib/window-preload.js` forwards `env`; html gets `data-dsh-multi-window-env`; the detached
+  window suppresses the experimental NodeJS diagnostics badge.
+- Longer notes in `FORK-NOTES.md`; verification status in `AI-DISCLOSURE.md`.
+
 ### Added
 
 - **专注小窗 (focus window)** targets `panel` and `settings` alongside `session`; focus
@@ -28,8 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `/api/multi-window.open` accepts `focus=0|1`; omitted `focus` defaults to a focus window
-  for backward compatibility with earlier fork clients.
+- `/api/multi-window.open` accepts `focus=0|1` and the new `env=<sessionId>` target (always
+  focused); omitted `focus` defaults to a focus window for backward compatibility with
+  earlier fork clients.
+- `window-main.js` gives `dsh-focus=1` windows `autoHideMenuBar` and hides the menu bar until
+  Alt; `dsh-env=1` windows use the smaller 392×760 Environment layout.
 - `connection.authenticatedUrl()` fallback via `webserver/entry-url` for DSH `0.3.0-rc.4`.
 - The old standalone legacy Session menu item was replaced by built-in `contextMenus` entries.
 - Fork metadata: repository URLs point to `ZJ929-max/dsh-multi-window`; fork modifications

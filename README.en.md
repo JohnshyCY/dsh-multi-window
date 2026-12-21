@@ -33,14 +33,33 @@ Upstream opens a Session in a complete DSH window. This fork adds a **focus wind
     already appears on hover (`…` / archive / pin).
   - Sidebar global panel rows: one more small-window icon in the hover actions (to the left
     of unpin where present, at the far right for fixed entries such as Plugins).
+- **Detached Environment window (L3)**: the Session panel **Environment** (`ui-session-panel`:
+  workspace, subagents, shared tasks, background jobs and more) can be pulled out of the
+  conversation into its own top-level sidecar window (`env` target, separate profile; about
+  392×760, freely resizable and draggable outside the main window or onto another display). It
+  renders only the Environment panel, has no parent window, is not always-on-top, and leaves
+  docking in the main/full window unchanged. Entry points: the **环境** pill at the top-right of
+  a conversation focus window (with a small running dot), right-click on the Environment panel
+  background/header → **Open Environment in separate window**, or the same item in the `⋯`
+  menu. One Environment window per Session is reused; closing it does not close the chat.
+- **Conversation focus window L2 declutter**: the Environment panel is moved out of the
+  conversation focus window by default; bottom `tok/s` / cache / context diagnostics and the
+  bottom-right experimental diagnostics badge are hidden; PTC mode, Undo/Redo/snapshot, the
+  session-panel toggle/More and the `Chat / Trace / Stats` tabs are folded into the top-right
+  `⋯` popover. The original controls stay mounted and clickable, and keyboard shortcuts still
+  work. The popover also offers **Open Environment in separate window**, **Open in full
+  multi-window** and **Session actions…**. Focus-window native menu bars auto-hide (Alt shows
+  them temporarily). The main window, full multi-window, panel and settings focus windows are
+  unchanged.
 - **Compatibility work**: adapts authenticated entry URL collection for DSH `0.3.0-rc.4`;
   passes the anchor through preload; bounds session anchoring to 45 seconds; rewrites the
   sidecar `main.js` / `window-preload.js` on every open so an upgraded plugin never leaves
   stale runtime code behind.
 - **Route parameters and window keys**: `/api/multi-window.open` accepts one of `session`,
-  `panel`, `settings`, plus optional `title`, and `focus=0|1`. Focus and full multi-window
-  profiles and running records are separate and can coexist. Only `dsh-focus=1` in the hash
-  enters focus mode.
+  `panel`, `settings`, `env`, plus optional `title`, and `focus=0|1`. Focus, Environment and
+  full multi-window profiles and running records are separate and can coexist. `env` always
+  uses focus mode; `dsh-env=1` in the hash selects the detached Environment view and
+  `dsh-focus=1` selects focus mode.
 - Technical details are in [FORK-NOTES.md](./FORK-NOTES.md) (Chinese).
 
 ## Install
@@ -71,9 +90,19 @@ the **upstream** plugin, not this fork.
    or a settings section and choose **Open in focus window**.
 5. Re-triggering the same target reuses its existing window per mode; closing a focus window
    does not affect the main window.
+6. **Detach Environment**: in a conversation focus window click **环境** at the top-right (a
+   small blue dot means background work is running); or right-click the Environment panel's
+   background/header in any window and choose **Open Environment in separate window**; or pick
+   the same item in the `⋯` menu. The Environment window contains only the panel, has a normal
+   OS title bar, is resizable, can be dragged outside the main window or to another display,
+   and is not always-on-top. Focus-window tools and tabs live under `⋯`; press Alt to reveal
+   the native menu bar temporarily.
+7. The focus window's `⋯` menu also has **Open in full multi-window** and **Session actions…**.
 
 "More" is a menu, not a page, so it has no standalone button; its panel items currently use
-the right-click entry. Settings sections also currently use right-click.
+the right-click entry. Settings sections also currently use right-click. Native row menus
+inside the Environment panel take priority; the detach entry appears on a right-click that no
+native handler claimed (such as panel background or header space).
 
 ## Known limitations
 
@@ -82,6 +111,12 @@ the right-click entry. Settings sections also currently use right-click.
   authenticated-entry mechanics this plugin relies on.
 - Sidebar panel rows have no native upstream slot; their hover button is inserted by DOM
   enhancement. Panel items inside the More menu and settings sections have no hover button.
+- The detached Environment window and conversation L2 declutter depend on DSH
+  `0.3.0-rc.4`'s Session-panel DOM (`data-session-panel` / `data-session-panel-probe`) and on
+  header/composer markers; DSH upgrades may require adaptation. The Environment window uses
+  its own profile, isolated from the main/full window's panel-docking preference.
+- The Environment window scrolls with its expanded sections; multiple simultaneous
+  Environment windows for different Sessions are not implemented yet.
 - A focus window only hides shell navigation; it does not change window size or topmost state.
 - Upstream docs and license: <https://github.com/JohnshyCY/dsh-multi-window>.
 
