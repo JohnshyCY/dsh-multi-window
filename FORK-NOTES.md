@@ -2,7 +2,7 @@
 
 本仓库是 [JohnshyCY/dsh-multi-window](https://github.com/JohnshyCY/dsh-multi-window) 的非官方修改版（fork）。上游代码以 MIT 发布，原始许可全文见 [LICENSE-MIT](./LICENSE-MIT)；本 fork 的修改与新增部分由 DeepSeek Harness（AI 编程代理）在 `ZJ929-max` 的指导下生成，按 MPL-2.0 发布，见 [LICENSE](./LICENSE) 与 [AI-DISCLOSURE.md](./AI-DISCLOSURE.md)。
 
-代码起点是上游的 `0.1.0-rc4.2`；本 fork 的 `package.json` version 为 `0.1.0-rc4.3`。仅在 Windows 桌面 DSH `0.3.0-rc.4` 上开发与验证。
+代码起点是上游的 `0.1.0-rc4.2`；本 fork 的 `package.json` version 为 `0.1.0-rc4.5`。仅在 Windows 桌面 DSH `0.3.0-rc.4` 上开发与验证。
 
 ## 兼容性修改
 
@@ -14,7 +14,12 @@
 ## 专注小窗与多窗口
 
 - `GET /api/multi-window.open` 支持 `session` / `panel` / `settings` / `env` 四种目标之一，以及 `title`、`focus=0|1`。
-- `focus=1`（默认）：新窗口隐藏左侧栏、右栏与全局导航，只留目标页（会话页保留会话标题条；设置分区由 `settings.section.view` 在自有小标题条内渲染）。
+- `focus=1`（默认）：普通专注窗保留官方外壳，不再整列隐藏所有边栏。`installFocusSidebarTier(ctx, t)` 等 `[data-shell-overlay]` 所属 frame 出现；若启动时侧栏展开则调用一次官方 `ctx.layout.toggleSidebar()` 得到官方 `data-sidebar-collapsed` 状态，然后由插件做两档紧凑视图：
+  - **hidden（默认）**：`data-dsh-mw-focus-sidebar-tier="hidden"`，CSS 把已折叠的官方 frame 左列压成 0px（视觉同主窗口折叠隐藏），会话 L2 header 左侧留 52px 给开关；
+  - **rail（专注窗的「展开态」）**：去掉 hidden CSS，露出官方 56px 折叠图标栏；
+  - 左上角固定一个 36×36 的 `.dsh-mw-focus-sidebar-toggle` 开关（同官方图标按钮样式，`aria-label` 在「打开侧边栏 / 收起侧边栏」间切换）；档位存在时隐藏原生 `[data-sidebar-toggle]`，改由该开关在 hidden / rail 间切换；
+  - 若用官方快捷键/官方控件把官方侧栏展开到完整 280px，`MutationObserver` 会把 tier 置为 `external`、移除样式并隐藏自建开关，交还官方控件；再次收起官方侧栏会回到 hidden 默认态。
+  右侧栏不再强制隐藏，默认保持官方关闭态。会话页仍保留会话标题条，设置分区仍由 `settings.section.view` 渲染。
 - `focus=0`：原来的完整 DSH 界面多窗口；窗口 profile 与 running key 按模式分开，可与专注窗并存。
 - 会话标题栏 utilities slot（`conversation.session.header.utilities`）与全局面板右上角（DOM 按钮）各有一个「多窗口」按钮，走 `focus=0`。
 - 标题栏不提供专注按钮；专注入口如下。
@@ -41,7 +46,7 @@
   1. 用 `data-dsh-multi-window-env` 对应的 CSS 把 `[data-session-panel-probe]` 固定为 1×1（仍可被 ResizeObserver 看到），让面板在窄窗口里也判定为可停靠；若该独立 profile 曾存过 `pinned=false`，仅在目标会话显示时点一次原生 `[data-session-panel-toggle]` 重新打开。
   2. 找到目标 `dsh-session-panel-<sessionId>` 后，沿其祖先链向上（到 body 之前）隐藏除面板路径、`[data-shell-overlay]`、探针之外的所有兄弟节点（`data-dsh-mw-env-hidden`）。菜单元/提示/对话框位于 overlay 或 body portal，保留不动。
   3. CSS 把 `[data-session-panel]` 固定铺满窗口（`position:fixed; inset:0; width:100vw; height:100vh; overflow-y:auto`），隐藏右下实验性诊断按钮。
-  4. `installFocusShell` 仍负责隐藏全局侧栏；`followAnchor` 负责选中目标会话。环境窗不注入 L2 工具条，也不装面板/会话行入口按钮。
+  4. 环境窗仍是 panel-only：`installPanelOnlyFocusShell`（原 `installFocusShell` 改名并收窄用途）继续隐藏除中央面板与 overlay 外的所有 frame 子节点；普通专注窗不再走这条隐藏路径。`followAnchor` 负责选中目标会话。环境窗不注入 L2 工具条，也不装面板/会话行入口按钮。
 - 入口：
   - 对话专注窗标题条：`installConversationL2` 注入的「环境」按钮（`data-running` 来自原生 `[data-session-panel-toggle][data-running]`，显示小圆点），点击 `openEnv(sessionId, title)` → `env` 目标。
   - 任意窗口的环境面板空白/标题区右键：window 冒泡阶段 contextmenu 监听；若事件未被原生处理（`defaultPrevented=false`）且在 `[data-session-panel]` 内，调用 `ctx.contextMenus.open({kind:'multiWindowEnv', value:{sessionId,displayTitle}})` → 注册的 `multi-window.env` 菜单项「在独立小窗中打开环境」。面板行自己的原生右键菜单优先，不覆盖。

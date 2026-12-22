@@ -5,6 +5,33 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Fork changes — 2026-12-23 (local rc4.5)
+
+### Changed
+
+- **Focus-window sidebar tiers corrected to match the maintainer's intended look**:
+  ordinary focus windows now default to the fully hidden 0px sidebar (same visual result as
+  the main window's collapsed sidebar). A small official-style toggle at the top-left switches
+  between `hidden` (0px) and `rail` — the official 56px collapsed icon rail is treated as the
+  focus window's "expanded" state. The official shortcut can still expand the full 280px
+  sidebar; the custom tier steps aside while it is open and returns to hidden when collapsed.
+- `installFocusSidebarTier(ctx, t)` supersedes the one-shot `installDefaultCollapsedSidebar`;
+  `restore`/layout/keyboard behavior still belongs to DSH's official `layout` service.
+
+## Fork changes — 2026-12-22 (local rc4.4)
+
+### Changed
+
+- **Focus windows use the official collapsed sidebar instead of hiding it**:
+  ordinary focus windows no longer apply the custom hide-all frame shell or force
+  `grid-template-columns` to zero. The page keeps the official sidebar column and starts it
+  collapsed in the official 56px icon-rail state via `ctx.layout.toggleSidebar()` once per
+  window load; the official "Open sidebar" button can expand it at any time and the plugin
+  does not collapse it again. The right sidebar is no longer force-hidden either and stays
+  closed by default.
+- The detached Environment window keeps its panel-only renderer and still hides all frame
+  chrome; its shell helper is renamed `installPanelOnlyFocusShell`.
+
 ## Fork changes — 2026-12-22 (local rc4.3)
 
 ### Added

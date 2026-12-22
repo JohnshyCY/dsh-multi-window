@@ -154,6 +154,34 @@ Verified on 2026-12-22 in Windows DSH `0.3.0-rc.4`:
   already-mounted DrawAI panel after a remote preference update (localStorage updates, but
   the component may cache on mount); macOS/Linux.
 
+### 2026-12-23 sidebar follow-up (rc4.5)
+
+After seeing the first official-rail implementation (rc4.4), the maintainer clarified that
+they wanted the main window's fully hidden collapsed look as the default, while reusing the
+official 56px collapsed rail as the focus window's "expanded" tier. `lib/client.js` now:
+
+- keeps the official frame/sidebar DOM and calls official `ctx.layout.toggleSidebar()` once
+  when the frame starts expanded;
+- renders two compact tiers in focus windows: `hidden` (CSS forces the collapsed 56px track
+  to 0px) and `rail` (the official 56px collapsed rail); a small official-style top-left
+  toggle `.dsh-mw-focus-sidebar-toggle` switches between them with labels "打开侧边栏" /
+  "收起侧边栏";
+- hides the native `[data-sidebar-toggle]` while the custom tier is active; if the official
+  shortcut expands the full 280px sidebar, a MutationObserver moves to `external`, removes
+  the tier styles/button and hands control back to official UI; collapsing again returns to
+  the hidden tier;
+- leaves the detached Environment window on its renamed `installPanelOnlyFocusShell` path;
+- removes the right-sidebar force-hide and updates README / English README / CHANGELOG /
+  FORK-NOTES.
+
+Verified with CDP probes on a conversation focus window and a DrawAI panel focus window:
+default `data-dsh-mw-focus-sidebar-tier="hidden"`, grid `0px 1267.33px 0px`, custom toggle
+visible at `[10,18,36,36]`, official toggle hidden; clicking the toggle moved to `rail`
+(`56px 1211.33px 0px`) and back to `hidden`; expanding the official full sidebar produced
+`280px 987.33px 0px` with the custom button hidden and official toggle visible, and collapsing
+it returned to `hidden`. Screenshot checks of both conversation and DrawAI focus windows
+confirmed no overlap with the toggle; the detached Environment window remains panel-only.
+
 ## License of the AI-generated changes
 
 - Upstream code is **MIT**; its original notice is preserved verbatim in

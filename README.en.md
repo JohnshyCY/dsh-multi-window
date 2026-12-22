@@ -16,9 +16,14 @@
 
 Upstream opens a Session in a complete DSH window. This fork adds a **focus window**:
 
-- **Focus window**: a single-page view of the target with just a slim title bar; the left
-  sidebar, right sidebar and global navigation are hidden. The window is not shrunk and is
-  not kept on top.
+- **Focus window**: the left sidebar starts **fully collapsed out of view** (0px, matching
+  the main window's collapsed look), with one official-style toggle at the top-left. Clicking
+  it shows the official 56px collapsed icon rail — the fork treats that rail as the focus
+  window's "expanded" tier — and clicking again hides it completely. The official shortcut
+  can still expand the full sidebar; collapsing that returns to the fully hidden tier. The
+  right sidebar is no longer forced hidden and remains closed by default. The window is not
+  shrunk and is not kept on top. The detached Environment window still renders only the
+  Environment panel.
   - Session: the conversation plus its session title strip;
   - Global panel: the panel itself (Plugins, Scheduled tasks, Code review, Snapshots);
   - Settings section: rendered directly in the slim title bar via `settings.section.view`.
@@ -147,7 +152,11 @@ header space).
 - Cross-window sync uses an allowlist of preference keys rather than copying all of
   localStorage. The Host, sessions and settings documents are already shared; a third-party
   panel that cached a preference at mount time may need reopening after a remote update.
-- A focus window only hides shell navigation; it does not change window size or topmost state.
+- A focus window hides the left sidebar column by default (0px), then toggles to the official
+  56px collapsed rail as its expanded tier. It relies on the official
+  `data-sidebar-collapsed` state and `ctx.layout.toggleSidebar()`; DSH sidebar refactors may
+  require adaptation. Window size/topmost state are unchanged; the detached Environment
+  window still hides everything except the Environment panel.
 - Upstream docs and license: <https://github.com/JohnshyCY/dsh-multi-window>.
 
 ## License and attribution
