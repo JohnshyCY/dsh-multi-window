@@ -5,6 +5,41 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Fork changes — 2026-12-22 (local rc4.3)
+
+### Added
+
+- **More-menu panel hover action**: unpinned panel rows inside the sidebar More menu
+  (`sidebar.panellist.actions`) now get the same small-window focus button on hover, placed
+  left of the native pin button. Action rows such as "Browse plugins" and "Create your
+  plugin" are untouched; right-click still works.
+- **Remember multi-window workspace**: native-style toggle under Settings → General →
+  Interaction & shortcuts (host slot `settings.general.group.interaction.item`). It records
+  open sidecar targets plus position, size and maximized state; a normal window close removes
+  its record; Host exit keeps the last snapshot; the next Host start restores them with fresh
+  auth URLs. Default on; when off at startup, stale records are discarded.
+- **Shared front-end preferences across windows**: Host routes
+  `GET/POST /api/multi-window.preferences` backed by `~/.dsh/multi-window/state.json`.
+  Curated preference keys (including DrawAI's `dsh-drawai.prefs`, DSH keybindings, workspace
+  view, terminal shell and similar) sync bidirectionally between the main window and all
+  sidecars. New sidecars are seeded in preload before page scripts; open windows poll every
+  1.5 s. Deletions use tombstones. Window/session UI state is excluded.
+
+### Changed
+
+- `lib/window-main.js` persists per-window bounds/target records, restores clamped geometry,
+  and exits a sidecar while preserving its record when its Host pid disappears.
+- `lib/state.js` added as the Host-owned shared state store (settings, preferences, window
+  records) with atomic JSON writes.
+- Installed plugin version is now `0.1.0-rc4.3`; docs, fork notes and disclosure updated.
+
+### Fixed
+
+- Hover focus action on unpinned More-menu panels no longer has to be reached only through
+  right-click.
+- Front-end-only preferences set in one window (for example DrawAI's canvas appearance and
+  default shape/colour) no longer diverge from other windows.
+
 ## Fork changes — 2026-12-21 (based on upstream 0.1.0 / local rc4.2)
 
 ### Added (later snapshot: L3 detached Environment + L2 conversation declutter)

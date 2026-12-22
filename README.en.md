@@ -33,6 +33,9 @@ Upstream opens a Session in a complete DSH window. This fork adds a **focus wind
     already appears on hover (`…` / archive / pin).
   - Sidebar global panel rows: one more small-window icon in the hover actions (to the left
     of unpin where present, at the far right for fixed entries such as Plugins).
+  - Panel rows in the sidebar **More** menu: hovering shows the same small-window icon to
+    the left of the pin action. Only panel rows get it; actions such as "Browse plugins" and
+    "Create your plugin" do not.
 - **Detached Environment window (L3)**: the Session panel **Environment** (`ui-session-panel`:
   workspace, subagents, shared tasks, background jobs and more) can be pulled out of the
   conversation into its own top-level sidecar window (`env` target, separate profile; about
@@ -51,6 +54,22 @@ Upstream opens a Session in a complete DSH window. This fork adds a **focus wind
   multi-window** and **Session actions…**. Focus-window native menu bars auto-hide (Alt shows
   them temporarily). The main window, full multi-window, panel and settings focus windows are
   unchanged.
+- **Remember multi-window workspace**: a native-style switch **Remember multi-window
+  workspace** (default on) lives under Settings → General → Interaction & shortcuts. While
+  enabled, it records open focus windows, Environment windows, full multi-windows and
+  panel/settings windows together with their position, size and maximized state. Closing a
+  sidecar normally removes it from the workspace. When DSH exits, sidecars exit with it and
+  keep the workspace snapshot, which is reopened on the next launch. Turning the switch off
+  skips restoration on the next launch and discards the stale snapshot.
+- **Shared front-end preferences**: the main window and sidecars have isolated Chromium
+  storage (each sidecar has its own `--user-data-dir`; the Desktop main window uses
+  `dsh-app://app`); this is inherent, not a user isolation option. The plugin now mirrors a
+  curated set of pure front-end preferences (DrawAI's `dsh-drawai.prefs`, DSH keybindings,
+  workspace view, terminal shell, undo shortcut, and similar) through the Host-owned
+  `~/.dsh/multi-window/state.json`. New sidecars receive the latest values before page scripts
+  run, and already-open windows follow within about 1.5 seconds. Session drafts, panel
+  dock/pin state and window widths are deliberately excluded. An explicit removal leaves a
+  tombstone so an old window cannot seed the value back.
 - **Compatibility work**: adapts authenticated entry URL collection for DSH `0.3.0-rc.4`;
   passes the anchor through preload; bounds session anchoring to 45 seconds; rewrites the
   sidecar `main.js` / `window-preload.js` on every open so an upgraded plugin never leaves
@@ -98,25 +117,36 @@ the **upstream** plugin, not this fork.
    and is not always-on-top. Focus-window tools and tabs live under `⋯`; press Alt to reveal
    the native menu bar temporarily.
 7. The focus window's `⋯` menu also has **Open in full multi-window** and **Session actions…**.
+8. Under **Settings → General → Interaction & shortcuts**, toggle **Remember multi-window
+   workspace** (on by default) to restore the sidecar windows that were open at the last exit,
+   with their positions and sizes. Turning it off stops restoration on the next launch.
+9. Change a pure front-end preference such as DrawAI in one window and other open windows
+   pick up the stored value within about 1.5 seconds. A panel that already cached its value
+   at mount time may need to be reopened or refreshed.
 
-"More" is a menu, not a page, so it has no standalone button; its panel items currently use
-the right-click entry. Settings sections also currently use right-click. Native row menus
-inside the Environment panel take priority; the detach entry appears on a right-click that no
-native handler claimed (such as panel background or header space).
+"More" is a menu, not a page, so it has no standalone button; its **panel rows** now show the
+small-window icon on hover and still support the right-click entry. Settings sections currently
+use right-click only. Native row menus inside the Environment panel take priority; the detach
+entry appears on a right-click that no native handler claimed (such as panel background or
+header space).
 
 ## Known limitations
 
 - Developed and manually tested mainly on Windows DSH Desktop `0.3.0-rc.4`; other platforms
   and versions are unverified. DSH upgrades may change the slots, DOM structure and
   authenticated-entry mechanics this plugin relies on.
-- Sidebar panel rows have no native upstream slot; their hover button is inserted by DOM
-  enhancement. Panel items inside the More menu and settings sections have no hover button.
+- Sidebar panel rows and panel rows inside the More menu have no native hover-button slot;
+  they are inserted by DOM enhancement. Plugin-market / create actions in the More menu and
+  settings sections have no small-window hover button.
 - The detached Environment window and conversation L2 declutter depend on DSH
   `0.3.0-rc.4`'s Session-panel DOM (`data-session-panel` / `data-session-panel-probe`) and on
   header/composer markers; DSH upgrades may require adaptation. The Environment window uses
   its own profile, isolated from the main/full window's panel-docking preference.
 - The Environment window scrolls with its expanded sections; multiple simultaneous
   Environment windows for different Sessions are not implemented yet.
+- Cross-window sync uses an allowlist of preference keys rather than copying all of
+  localStorage. The Host, sessions and settings documents are already shared; a third-party
+  panel that cached a preference at mount time may need reopening after a remote update.
 - A focus window only hides shell navigation; it does not change window size or topmost state.
 - Upstream docs and license: <https://github.com/JohnshyCY/dsh-multi-window>.
 

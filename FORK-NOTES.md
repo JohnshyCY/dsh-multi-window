@@ -2,7 +2,7 @@
 
 本仓库是 [JohnshyCY/dsh-multi-window](https://github.com/JohnshyCY/dsh-multi-window) 的非官方修改版（fork）。上游代码以 MIT 发布，原始许可全文见 [LICENSE-MIT](./LICENSE-MIT)；本 fork 的修改与新增部分由 DeepSeek Harness（AI 编程代理）在 `ZJ929-max` 的指导下生成，按 MPL-2.0 发布，见 [LICENSE](./LICENSE) 与 [AI-DISCLOSURE.md](./AI-DISCLOSURE.md)。
 
-代码起点是上游的 `0.1.0-rc4.2`；`package.json` 的 version 沿用 `0.1.0-rc4.2`。仅在 Windows 桌面 DSH `0.3.0-rc.4` 上开发与验证。
+代码起点是上游的 `0.1.0-rc4.2`；本 fork 的 `package.json` version 为 `0.1.0-rc4.3`。仅在 Windows 桌面 DSH `0.3.0-rc.4` 上开发与验证。
 
 ## 兼容性修改
 
@@ -30,7 +30,7 @@
   - 无 unpin 按钮的行（固定项如「插件」）：按钮在最右 28px 位，行右内边距 38px；
   - 有 unpin 按钮的行：按钮在 unpin 左侧，行右内边距 66px；
   - 侧栏收起为 rail 时由 `ResizeObserver` 打上 `data-dsh-mw-panel-rail` 并隐藏按钮；
-  - 「更多」是菜单不是页面，不添加。
+  - 「更多」菜单里的面板行：菜单由 `sidebar.panellist.actions` 渲染到 portal，`installPanelHoverActions` 按 `sidebar.panellist` 的 label→id 映射找到 `button[role="menuitem"]` 的 `.sidebarEntry` 行，在原生固定按钮左侧追加 `.dsh-mw-more-focus-action`（同样 22×22、默认透明、行悬停/键盘聚焦时显现，行右内边距 56px、按钮 `right:30px`）。点击先通过原生菜单触发器收起菜单，再 `openFocus({kind:'panel', id})`。只匹配面板项，「浏览更多插件 / 创建你的插件」动作不匹配。
 
 ## 独立环境小窗（L3）
 
@@ -61,9 +61,30 @@
 - 原生菜单栏：`window-main.js` 为所有 `dsh-focus=1` 窗口传 `autoHideMenuBar: true`，在建窗后调用 `setAutoHideMenuBar(true)` + `setMenuBarVisibility(false)`；按 Alt 可临时显示。完整多窗口保持原样。
 - 观察到的 DOM 版本：DSH `0.3.0-rc.4` 的 `[data-conversation-session]`、`header[data-window-drag]`、`data-session-panel-toggle`、`data-composer-dock` 等；升级后需重新核对。
 
+## 记住多窗口工作台
+
+- 在原生 slot `settings.general.group.interaction.item` 以 `multi-window.remember-workspace`（order 30）注册 React 设置行：标题「记住多窗口工作台」，说明「退出后保留已打开的专注小窗、环境小窗及其位置和大小，下次启动时自动恢复。」，使用官方 36×20 胶囊开关的样式、`role="switch"` / `aria-checked` / `aria-label`、禁用态和焦点环；不加自己的设置页。
+- Host 新增 `GET/POST /api/multi-window.settings`，状态写入 `~/.dsh/multi-window/state.json`（可用 `DSH_MULTI_WINDOW_STATE_DIR` 覆盖，测试用）。默认 `rememberWorkspace: true`。
+- `lib/state.js` 是 Host 所有的共享状态：设置、偏好表（带单调递增 revision 与删除 tombstone）及 `windows/` 下的逐窗口记录。每个侧窗由 `window-main.js` 写自己的记录（token 不进记录，只存 target/title/bounds/maximized/pid/hostPid），正常关闭时删除该记录；Host 退出时 sidecar 通过轮询 `hostPid` 发现父 Host 已不存在，置 `quitting=true` 后退出，保留最后 bounds 快照。
+- Host 启动后 `restoreWorkspace()` 等 `webServer` 就绪再读取 `windows/*.json`：同一次 Hot Reload 中 `hostPid === process.pid` 且 pid 存活的窗口直接跳过；上一 Host 留下的存活 sidecar 等它自行退出（最多约 8 秒后兜底终止）；然后按原 target/focus 模式重新解析当前 Host 的新认证 URL 并开窗，把保存的 bounds/maximized 通过 `DSH_MW_WINDOW_META` 传回 `window-main.js`。`restoreBounds()` 会校验数值与显示器工作区，显示器拔掉/缩放后把窗口夹回可见区域。
+- 开关在 Host 启动时为关闭：`restoreWorkspace()` 清掉旧记录并直接返回；因此关闭后不会在下次启动恢复，也不会在之后再打开开关时复活很久以前的快照。
+
+## 跨窗口前端偏好同步
+
+- 根因：每个侧窗用独立 `--user-data-dir`，主桌面窗是 `dsh-app://app` 自定义来源，Chromium localStorage 天然按 profile/origin 隔离；插件没有开启额外隔离选项。内核 API、会话、设置文档由同一 Host 提供，所以内核相关状态一致，而 DrawAI 的 `dsh-drawai.prefs` 等纯浏览器偏好各存各的。
+- Host 新增 `GET/POST /api/multi-window.preferences`；`state.json` 的 `preferences.entries` 保存 `key -> string`，`revision` 每次有效变更 +1，`removed` 保存最近 2000 个被显式删除的 key（tombstone）。同一 key 再次 set 会清掉 tombstone。
+- 客户端 `installSharedPreferences()` 在所有窗口安装：
+  1. 启动时 GET 快照，把 Host 值写入本地原始 localStorage（绕过自己的 patch）；新侧窗的 `window-preload.js` 在页面脚本执行前通过 `ipcRenderer.sendSync('dsh-mw:prefs:snapshot')` 拿到 `window-main.js` 读取的同一份 entries 并预写入，保证 DrawAI 等组件首次挂载就读到共享值。
+  2. 包装 `Storage.prototype.setItem/removeItem/clear`，只拦截当前窗口 `localStorage` 的白名单 key，去抖 30–50ms POST 到 Host；Host 回包更新 revision，其他窗口每 1.5 秒轮询并在 revision 增大时应用差异（隐藏/最小化窗口也轮询）。删除会同步到其他窗口；tombstone 防止旧窗口启动时把已删除的值重新种回去。
+  3. 首次启用时主窗口优先上传本地已有值，侧窗等 1.5 秒后再补种 Host 缺失的白名单值，避免侧窗旧副本先入为主。
+- 共享白名单（Host 与客户端保持一致）：`dsh-*.prefs`（如 `dsh-drawai.prefs`）、`dsh.keybindings.v1`、`dsh.workspace.view.*`、`dsh.terminal.shell`、`dsh.sessionPanel.sectionOrder`、`dsh.sidebar-files.workspace-search.v1`、`dsh.schedule.recent-time-zones.v1`、`dsh.agent-preset.composer-notice-dismissed`、`dsh.forge.worktreeNamePrefixed`、`dsh-better-ui-motion.settings.v1`、`dsh-undo-savepoint-keys`、`ofm.*` / `ofm:*`。
+- 明确**不**共享：`dsh.sessionPanel.pinned`、`dsh.conversation.session-*`、`dsh.sidebar-right.v1.*`、`dsh.layout.widths`、dsh 会话草稿/终端绑定等工作区/窗口临时状态；`drawai.center.v1.*` 最近记录也不在白名单内，避免把一台窗口的历史记录混进其他窗口。`dsh-tweakeroo:*` 已有它自己的 Host 同步，不重复接管。
+- 已打开的面板若在挂载时缓存了旧值（如 DrawAI 的 React state），需要重新打开/刷新面板重新读取；localStorage 本身和其他窗口的值会实时同步。
+
 ## 没有改动
 
 - 未修改 DSH 安装文件；未增加远程访问或置顶控制。
 - 未改上游的 Windows sidecar 设计、窗口错开、主题跟随、外链交给系统浏览器等既有行为。
+- 未改 DSH 官方设置源码；新设置项通过公开的 `settings.general.group.interaction.item` slot 增量注册。未把整份 localStorage 跨窗口复制，也未改变会话面板停靠的独立性。
 
 升级 DSH 或上游版本时请先比较差异，不要直接覆盖本仓库的 `lib/`。

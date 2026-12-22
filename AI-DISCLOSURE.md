@@ -109,6 +109,51 @@ Confirmed during development:
   names) that can change between DSH releases. Treat it as an experimental local fork, not a
   stability guarantee.
 
+## 2026-12-22 follow-up changes (local rc4.3)
+
+Written by the same AI coding agent (DeepSeek Harness, `deepseek-flash`) after maintainer
+feedback, on the existing local plugin:
+
+- `lib/client.js` — hover focus button for panel rows in the sidebar More menu; General
+  Settings → Interaction & shortcuts switch ("记住多窗口工作台"); shared-preference bridge
+  with localStorage interception, preload hydration, polling and tombstones.
+- `lib/index.js` — `GET/POST /api/multi-window.settings` and
+  `/api/multi-window.preferences`; workspace restore scheduler; per-window metadata passed to
+  the sidecar (host pid, record path, saved geometry).
+- `lib/state.js` — new Host-owned atomic JSON store for settings, preferences and the window
+  manifest (`~/.dsh/multi-window/state.json`, override via
+  `DSH_MULTI_WINDOW_STATE_DIR`).
+- `lib/window-main.js` — per-window record writing/removal, saved bounds/maximized
+  restoration clamped to existing displays, Host-pid watchdog that exits a sidecar while
+  preserving its record when DSH quits.
+- `lib/window-preload.js` — synchronously seeds shared preferences before page scripts.
+- `README.md`, `README.en.md`, `FORK-NOTES.md`, `CHANGELOG.md`, `package.json`.
+
+Verified on 2026-12-22 in Windows DSH `0.3.0-rc.4`:
+
+- `node --check` passes for all modified JavaScript files; plugin hot-reload reports
+  `application: applied, warnings: []`.
+- The new setting is registered in the live `settings.general.group.interaction.item` slot
+  after the three official rows; an isolated full-window probe showed the official-style row
+  and switch in General Settings → Interaction & shortcuts, toggled it off and on, and
+  confirmed persistence in `state.json`.
+- With DrawAI unpinned in an isolated full-window probe, the More menu row gained the hover
+  window icon beside the pin icon; measured layout was non-overlapping and a real CDP click
+  closed the menu and opened a `focus=1` DrawAI panel window through the Host route.
+- Shared preference sync was exercised with `dsh-drawai.prefs`: writing in one probe updated
+  `state.json`, a second probe received the value while hidden via polling, a freshly opened
+  probe had the value preloaded, and an explicit remove propagated deletion to the other
+  window and stayed deleted after reload (tombstone). Test values were removed afterwards.
+- Workspace restore was exercised by writing a dead-pid panel record with custom bounds:
+  after plugin reload the Host restored a DrawAI focus window with bounds ≈962×702 at the
+  saved position; closing it removed the record. A separate launch with a dead `hostPid`
+  exited in ~1.4 s while keeping its record file. The real Host-quit/next-launch cycle was not
+  performed interactively during this session.
+- Not verified: visual screenshot in the user's own main window (UI verification used
+  throwaway sidecar windows with the same installed client code); live UI refresh of an
+  already-mounted DrawAI panel after a remote preference update (localStorage updates, but
+  the component may cache on mount); macOS/Linux.
+
 ## License of the AI-generated changes
 
 - Upstream code is **MIT**; its original notice is preserved verbatim in
